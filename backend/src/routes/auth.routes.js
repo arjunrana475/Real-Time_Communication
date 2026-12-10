@@ -1,13 +1,16 @@
 import express from "express";
 
 import {
-    sendOTP, verifyOTP
+    sendOTP,
+    verifyOTP,
+    refresh,logout
 } from "../controllers/auth.controller.js";
 
 const router = express.Router();
 
 router.post("/send-otp", sendOTP);
 router.post("/verify-otp", verifyOTP);
-
+router.post("/refresh", refresh);
+router.post("/logout", logout);
 
 export default router;

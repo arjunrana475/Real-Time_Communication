@@ -3,6 +3,7 @@ import { generateOTP, hashOTP } from "../utils/otp.js";
 import redisClient from "../config/redis.js";
 import { publishEmailJob } from "../queues/email.producer.js";
 import User from "../models/user.model.js";
+import { createSession } from "./session.service.js";
 
 export const requestOTP = async (email) => {
 
@@ -84,7 +85,7 @@ export const requestOTP = async (email) => {
     }
 };
 
-export const verifyOTPService = async (email, otp) => {
+export const verifyOTPService = async (email, otp, userAgent = "",ipAddress = "") => {
 
     const otpKey = `auth:otp:${email}`;
     const hashedOTP = hashOTP(email, otp);
@@ -191,8 +192,23 @@ export const verifyOTPService = async (email, otp) => {
                 setDefaultsOnInsert: true //Applies the default values defined in our user schema when inserting.
             }
         );
+        const session = await createSession(
+            user._id,
+            userAgent,
+            ipAddress
+        );
 
-        return user;
+        return {
+            user,
+            ...session
+        };
+
+        // { same as this 
+        //         user,
+        //         accessToken,
+        //         refreshToken,
+        //         expiresAt
+        // }
     }
 
     const error = new Error(
