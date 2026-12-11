@@ -23,6 +23,10 @@ const userSchema = new mongoose.Schema(
             trim: true,
             minlength: 3,
             maxlength: 30,
+            match: [
+                /^[a-z0-9_]+$/,
+                "Username can only contain letters, numbers and underscores"
+            ],
         },
 
         image: {
