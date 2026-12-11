@@ -33,6 +33,15 @@ const userSchema = new mongoose.Schema(
             type: String,
             default: "",
         },
+        imagePublicId: {
+            type: String,
+            default: "",
+            select: false,
+        },
+        //Why do we need the public ID?
+//         Imagine a user changes their profile picture 100 times.
+
+// If we only update the image URL in MongoDB without deleting the previous Cloudinary asset, all 100 images could remain stored in Cloudinary.
 
         bio: {
             type: String,

@@ -7,6 +7,7 @@ import authRoutes from "./routes/auth.routes.js"
 import userRoutes from "./routes/user.routes.js"
 import { connectRedis } from "./config/redis.js";
 import { connectRabbitMQ } from "./config/rabbitmq.js";
+import { errorHandler } from "./middlewares/error.middleware.js";
 
 dotenv.config();
 
@@ -21,6 +22,7 @@ app.use(express.json());
 app.use(cookieParser());
 app.use("/api/auth", authRoutes);
 app.use("/api/user", userRoutes);
+app.use(errorHandler);
 
 
 const PORT = process.env.PORT || 5000;

@@ -1,7 +1,7 @@
 import {
     getUserProfile,
     checkUsernameAvailability,
-    completeUserProfile, updateUserProfile
+    completeUserProfile, updateUserProfilePicture
 } from "../services/user.service.js";
 
 export const getMe = async (req, res) => {
@@ -282,6 +282,39 @@ export const updateProfile = async (req, res) => {
         return res.status(500).json({
             success: false,
             message: "Internal server error"
+        });
+    }
+};
+
+export const updateProfilePicture = async (req, res) => {
+    try {
+        if (!req.file) {
+            return res.status(400).json({
+                success: false,
+                message: "Profile picture is required"
+            });
+        }
+
+        const user = await updateUserProfilePicture(
+            req.user.id,
+            req.file.buffer
+        );
+
+        return res.status(200).json({
+            success: true,
+            message: "Profile picture updated successfully",
+            image: user.image
+        });
+
+    } catch (error) {
+
+        console.error("Profile picture error:", error.message);
+
+        return res.status(error.statusCode || 500).json({
+            success: false,
+            message: error.statusCode
+                ? error.message
+                : "Failed to update profile picture"
         });
     }
 };

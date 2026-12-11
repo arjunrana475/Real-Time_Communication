@@ -1,4 +1,10 @@
 import User from "../models/user.model.js";
+import {
+    uploadImage,
+    deleteImage
+} from "./cloudinary.service.js";
+
+import { validateImage } from "../utils/image.js";
 
 export const getUserProfile = async (userId) => {
 
@@ -68,15 +74,38 @@ export const completeUserProfile = async (
     return user;
 };
 
-export const updateUserProfile = async (userId, updates) => {
+export const updateUserProfilePicture = async (userId, buffer) => {
 
-    const user = await User.findOneAndUpdate(
+    await validateImage(buffer);
+
+    const user = await User.findById(userId)
+        .select("+imagePublicId");
+
+    if (!user) {
+        const error = new Error("User not found");
+        error.statusCode = 404;
+        throw error;
+    }
+
+    const oldPublicId = user.imagePublicId;
+
+    const result = await uploadImage(buffer);
+
+    const updatedUser = await User.findOneAndUpdate(
         {
             _id: userId,
-            isProfileComplete: true
+            $or: oldPublicId
+                ? [{ imagePublicId: oldPublicId }]
+                : [
+                    { imagePublicId: "" },
+                    { imagePublicId: null }
+                ]
         },
         {
-            $set: updates//This is because we don't know in advance which fields the user wants to modify.
+            $set: {
+                image: result.secure_url,
+                imagePublicId: result.public_id
+            }
         },
         {
             new: true,
@@ -84,19 +113,22 @@ export const updateUserProfile = async (userId, updates) => {
         }
     );
 
-    if (!user) {
-        const exists = await User.exists({ _id: userId });
+    if (!updatedUser) {
 
-        const error = new Error(
-            exists
-                ? "Complete your profile first"
-                : "User not found"
-        );
+        await deleteImage(result.public_id).catch(console.error);
 
-        error.statusCode = exists ? 409 : 404;
-
+        const error = new Error("Profile picture update conflict");
+        error.statusCode = 409;
         throw error;
     }
 
-    return user;
+    if (oldPublicId) {
+        try {
+            await deleteImage(oldPublicId);
+        } catch (error) {
+            console.error("Old image cleanup failed:", error.message);
+        }
+    }
+
+    return updatedUser;
 };
