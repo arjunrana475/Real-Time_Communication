@@ -1,6 +1,6 @@
 import {
     getUserProfile,
-    checkUsernameAvailability,
+    checkUsernameAvailability,searchUsers,
     completeUserProfile, updateUserProfilePicture
 } from "../services/user.service.js";
 
@@ -315,6 +315,64 @@ export const updateProfilePicture = async (req, res) => {
             message: error.statusCode
                 ? error.message
                 : "Failed to update profile picture"
+        });
+    }
+};
+
+export const searchUser = async (req, res) => {
+    try {
+        const { q, page = "1", limit = "10" } = req.query;
+        const userId = req.user.id;
+
+        if(typeof q !== "string") {
+                return res.status(400).json({
+                    success: false,
+                    message: "Invalid name"
+                });
+            }
+
+        const normalizedName = q.trim();
+
+        if(!normalizedName || normalizedName.length > 50 || normalizedName.length < 2) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Name must contain 2-50 characters"
+                });
+        }
+        if (typeof page !== "string" || typeof limit !== "string") {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid page or limit"
+            });
+        }
+        const pageNumber = Number(page);
+        const limitNumber = Number(limit);
+        if (
+            !Number.isInteger(pageNumber) ||
+            !Number.isInteger(limitNumber) ||
+            pageNumber < 1 ||
+            pageNumber > 100 ||
+            limitNumber < 1 ||
+            limitNumber > 20
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid page or limit"
+            });
+        }
+
+        const response =await searchUsers(userId, normalizedName, pageNumber, limitNumber);
+        return res.status(200).json({
+            success: true,
+            ...response
+        });
+
+    } catch (error) {
+        console.error("User search error:", error.message);
+
+        return res.status(500).json({
+            success: false,
+            message: "Failed to search users"
         });
     }
 };

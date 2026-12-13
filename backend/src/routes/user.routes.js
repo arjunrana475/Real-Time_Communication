@@ -1,8 +1,12 @@
 import express from "express";
 
 import {
-    getMe, updateProfilePicture,
-    checkUsername, completeProfile,updateProfile
+    getMe,
+    checkUsername,
+    completeProfile,
+    updateProfile,
+    updateProfilePicture,
+    searchUser
 } from "../controllers/user.controller.js";
 
 import { upload } from "../middlewares/upload.middleware.js";
@@ -13,6 +17,7 @@ const router = express.Router();
 
 router.get("/me", authenticate, getMe);
 router.post("/complete-profile", authenticate, completeProfile);
+router.get("/search", authenticate, searchUser);
 router.patch("/profile", authenticate, updateProfile);
 router.patch(
     "/profile-picture",

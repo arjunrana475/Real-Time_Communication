@@ -5,6 +5,7 @@ import {
 } from "./cloudinary.service.js";
 
 import { validateImage } from "../utils/image.js";
+import { escapeRegex } from "../utils/regex.js";
 
 export const getUserProfile = async (userId) => {
 
@@ -114,7 +115,8 @@ export const updateUserProfilePicture = async (userId, buffer) => {
     );
 
     if (!updatedUser) {
-
+        // If we know that the MongoDB update failed without being applied, we should reverse the successful Cloudinary operation by deleting the newly uploaded image.
+        //    This introduces an important distributed system concept called a compensating transaction.
         await deleteImage(result.public_id).catch(console.error);
 
         const error = new Error("Profile picture update conflict");
@@ -131,4 +133,37 @@ export const updateUserProfilePicture = async (userId, buffer) => {
     }
 
     return updatedUser;
+};
+
+export const searchUsers = async (userId, query, page, limit) => {
+    const safeQuery = escapeRegex(query);
+
+    const users = await User.find({
+        _id: { $ne: userId },
+        isProfileComplete: true,
+        $or: [
+            { name: { $regex: safeQuery, $options: "i" } },
+            { username: { $regex: safeQuery, $options: "i" } }
+        ]
+    })
+        .select("_id name username image bio") // prevents exposure of private information, such as email addresses.
+        .sort({ _id: 1 }) // ensures deterministic ordering for pagination.
+        .skip((page - 1) * limit)
+        .limit(limit + 1)
+        .lean(); // avoids unnecessary Mongoose document creation because we only need to read and return data.
+    
+    const hasMore = users.length > limit;
+
+    if (hasMore) {
+        users.pop();
+    }
+
+    return {
+        users,
+        pagination: {
+            page,
+            limit,
+            hasMore
+        }
+    };
 };
