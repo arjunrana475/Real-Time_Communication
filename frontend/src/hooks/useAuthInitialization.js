@@ -8,12 +8,19 @@ let initializationPromise = null;
 const initializeAuth = () => {
     if (!initializationPromise) {
         initializationPromise = (async () => {
-            const {setAuth,clearAuth,setInitializing} = useAuthStore.getState();
+            const { setAuth, clearAuth, setInitializing } =
+                useAuthStore.getState();
+
             try {
                 await refreshAccessToken();
+
                 const response = await getMe();
-                const accessToken = useAuthStore.getState().accessToken;
+
+                const accessToken =
+                    useAuthStore.getState().accessToken;
+
                 setAuth(response.user, accessToken);
+
             } catch (error) {
                 if (error.response?.status === 401) {
                     clearAuth();
@@ -24,17 +31,19 @@ const initializeAuth = () => {
             } finally {
                 setInitializing(false);
             }
+
         })().finally(() => {
             initializationPromise = null;
         });
     }
+
     return initializationPromise;
 };
 
 export const useAuthInitialization = () => {
     useEffect(() => {
         initializeAuth().catch(() => {
-            // Initialization error already logged
+            // Error already logged inside initializeAuth
         });
     }, []);
 };

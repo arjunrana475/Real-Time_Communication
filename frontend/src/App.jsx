@@ -5,8 +5,23 @@ import Login from "./pages/Login";
 import VerifyOTP from "./pages/VerifyOTP";
 import Home from "./pages/Home";
 import Onboarding from "./pages/Onboarding";
+import { useAuthInitialization } from "./hooks/useAuthInitialization";
+import { useAuthStore } from "./stores/auth.store";
 
 function App() {
+    useAuthInitialization();
+    const isInitializing = useAuthStore(state => state.isInitializing);
+
+    if (isInitializing) {
+      return (
+        <div className="min-h-screen bg-[#0b141a] flex flex-col items-center justify-center gap-4">
+          <div className="w-12 h-12 border-4 border-gray-700 border-t-[#25d366] rounded-full animate-spin" />
+          <p className="text-gray-400">
+            Restoring your session...
+          </p>
+        </div>
+      );
+    }
   return (
     <>
       <Toaster
