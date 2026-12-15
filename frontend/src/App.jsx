@@ -5,6 +5,7 @@ import Login from "./pages/Login";
 import VerifyOTP from "./pages/VerifyOTP";
 import Home from "./pages/Home";
 import Onboarding from "./pages/Onboarding";
+import Profile from "./pages/Profile";
 
 import ProtectedRoute from "./routes/ProtectedRoute";
 import PublicRoute from "./routes/PublicRoute";
@@ -61,6 +62,7 @@ function App() {
 
           {/* Profile Completed Routes */}
           <Route element={<ProfileRoute />}>
+            <Route path="/profile" element={<Profile />} />
             <Route path="/home" element={<Home />} />
           </Route>
 

@@ -30,6 +30,7 @@ const Onboarding = () => {
     const setUser = useAuthStore(state => state.setUser);
     const username = watch("username");
     const bio = watch("bio");
+    
 
     const normalizedUsername = username.trim().toLowerCase();
     const debouncedUsername = useDebounce(normalizedUsername, 500);

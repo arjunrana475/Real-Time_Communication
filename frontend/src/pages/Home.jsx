@@ -1,9 +1,11 @@
 import { useAuthStore } from "../stores/auth.store";
 import { getMe } from "../api/user.api";
 import toast from "react-hot-toast";
+import { useNavigate } from "react-router-dom";
 
 function Home() {
     const user = useAuthStore(state => state.user);
+    const navigate = useNavigate();
 
     const handleGetProfile = async () => {
         try {
@@ -30,6 +32,9 @@ function Home() {
                 className="bg-[#00a884] px-6 py-3 rounded-lg"
             >
                 Fetch My Profile
+            </button>
+            <button onClick={() => navigate("/profile")} className="bg-[#00a884] px-6 py-3 rounded-lg">
+                My Profile
             </button>
 
         </div>
