@@ -1,7 +1,10 @@
 import {
     getUserProfile,
-    checkUsernameAvailability,searchUsers,
-    completeUserProfile, updateUserProfilePicture
+    checkUsernameAvailability,
+    searchUsers,
+    completeUserProfile,
+    updateUserProfilePicture,
+    updateUserProfile
 } from "../services/user.service.js";
 
 export const getMe = async (req, res) => {
@@ -303,7 +306,7 @@ export const updateProfilePicture = async (req, res) => {
         return res.status(200).json({
             success: true,
             message: "Profile picture updated successfully",
-            image: user.image
+            user
         });
 
     } catch (error) {

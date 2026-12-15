@@ -167,3 +167,35 @@ export const searchUsers = async (userId, query, page, limit) => {
         }
     };
 };
+export const updateUserProfile = async (userId, updates) => {
+
+    const user = await User.findOneAndUpdate(
+        {
+            _id: userId,
+            isProfileComplete: true
+        },
+        {
+            $set: updates
+        },
+        {
+            new: true,
+            runValidators: true
+        }
+    );
+
+    if (!user) {
+        const exists = await User.exists({ _id: userId });
+
+        const error = new Error(
+            exists
+                ? "Profile is not completed"
+                : "User not found"
+        );
+
+        error.statusCode = exists ? 409 : 404;
+
+        throw error;
+    }
+
+    return user;
+};

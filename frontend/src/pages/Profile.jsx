@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { useAuthStore } from "../stores/auth.store";
 import { useNavigate } from "react-router-dom";
+import toast from "react-hot-toast";
 import {
     FiArrowLeft,
     FiUser,
@@ -15,7 +16,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { onboardingSchema } from "../utils/onboarding.schema";
 import { useDebounce } from "../hooks/useDebounce";
-import { checkUsername } from "../api/user.api";
+import { checkUsername, updateProfilePicture ,updateProfile} from "../api/user.api";
 
 const bioOptions = [
     "Hey there! I am using WhatsApp.",
@@ -38,6 +39,8 @@ const Profile = () => {
 
     const [showBioOptions, setShowBioOptions] = useState(false);
     const [isEditing, setIsEditing] = useState(false);
+    const [isUploading, setIsUploading] = useState(false);
+    const setUser = useAuthStore(state => state.setUser);
 
     const user = useAuthStore(state => state.user);
     const navigate = useNavigate();
@@ -52,15 +55,15 @@ const Profile = () => {
     } = useForm({
         resolver: zodResolver(onboardingSchema),
         defaultValues: {
-            name: user.name,
-            username: user.username,
+            name: user.name || "",
+            username: user.username || "",
             bio: user.bio || ""
         },
         mode: "onChange"
     });
 
     const bio = watch("bio");
-    const username = watch("username");
+    const username = watch("username") || "";
 
     const normalizedUsername = username.trim().toLowerCase();
 
@@ -84,8 +87,90 @@ const Profile = () => {
         setIsEditing(false);
     };
 
-    const onSubmit = (data) => {
-        console.log(data);
+    const handleImageSelect = (e) => {
+        const file = e.target.files[0];
+        e.target.value = "";
+        if (!file) return;
+        const allowedTypes = [
+            "image/jpeg",
+            "image/png",
+            "image/webp"
+        ];
+        if (!allowedTypes.includes(file.type)) {
+            toast.error("Only JPEG, PNG and WebP images are allowed");
+            return;
+        }
+        if (file.size > 5 * 1024 * 1024) {
+            toast.error("Image size cannot exceed 5 MB");
+            return;
+        }
+        setSelectedFile(file);
+    };
+
+    const onSubmit = async (data) => {
+
+        if (
+            data.username !== user.username &&
+            (
+                usernameStatus !== "available" ||
+                data.username !== debouncedUsername
+            )
+        ) {
+            toast.error("Please choose an available username");
+            return;
+        }
+
+        try {
+            const response = await updateProfile(data);
+
+            setUser(response.user);
+
+            reset({
+                name: response.user.name,
+                username: response.user.username,
+                bio: response.user.bio || ""
+            });
+
+            setShowBioOptions(false);
+            setIsEditing(false);
+
+            toast.success("Profile updated successfully");
+
+        } catch (error) {
+            toast.error(
+                error.response?.data?.message ||
+                "Failed to update profile"
+            );
+        }
+    };
+
+    const handleImageCancel = () => {
+        setSelectedFile(null);
+    };
+    
+    const handleImageUpload = async () => {
+        if (!selectedFile || isUploading) return;
+
+        setIsUploading(true);
+
+        try {
+            const response = await updateProfilePicture(selectedFile);
+
+            setUser(response.user);
+
+            setSelectedFile(null);
+
+            toast.success("Profile picture updated successfully");
+
+        } catch (error) {
+            toast.error(
+                error.response?.data?.message ||
+                "Failed to upload profile picture"
+            );
+
+        } finally {
+            setIsUploading(false);
+        }
     };
 
     useEffect(() => {
@@ -122,6 +207,22 @@ const Profile = () => {
 
     }, [isEditing, normalizedUsername, debouncedUsername, user.username]);
 
+    useEffect(() => {
+        if (!selectedFile) {
+            setPreviewUrl(null);
+            return;
+        }
+        // Generate a temporary URL for the selected image
+        const url = URL.createObjectURL(selectedFile);
+
+        setPreviewUrl(url);
+
+        return () => {
+            // Release the temporary URL to prevent memory leaks
+            URL.revokeObjectURL(url);
+        };
+    }, [selectedFile]);
+
     return (
         <div className="min-h-screen flex items-center justify-center bg-[#0b141a] px-4 py-8">
 
@@ -148,9 +249,9 @@ const Profile = () => {
                 <div className="flex flex-col items-center gap-3 py-4">
 
                     <div className="w-28 h-28 rounded-full bg-[#37474f] flex items-center justify-center overflow-hidden">
-                        {user.image ? (
+                        {previewUrl || user.image ? (
                             <img
-                                src={user.image}
+                                src={previewUrl || user.image}
                                 alt="Profile"
                                 className="w-full h-full object-cover"
                             />
@@ -165,19 +266,43 @@ const Profile = () => {
                         type="file"
                         ref={fileInputRef}
                         accept="image/jpeg,image/png,image/webp"
+                        onChange={handleImageSelect}
                         className="hidden"
                     />
 
                     {/* Change Photo Button */}
 
                     <button
-                        type="button"
+                        type="button" disabled={isUploading}
                         onClick={() => fileInputRef.current.click()}
                         className="flex items-center gap-2 text-[#25d366] hover:text-green-400 transition"
                     >
                         <FiCamera />
                         Change photo
                     </button>
+                    {selectedFile && (
+                        <div className="flex gap-3">
+
+                            <button
+                                type="button"
+                                onClick={handleImageCancel}
+                                disabled={isUploading}
+                                className="border border-gray-500 text-white px-5 py-2 rounded-lg hover:bg-gray-700 transition disabled:opacity-50"
+                            >
+                                Cancel
+                            </button>
+
+                            <button
+                                type="button"
+                                onClick={handleImageUpload}
+                                disabled={isUploading}
+                                className="bg-[#00a884] hover:bg-[#008f72] text-white px-5 py-2 rounded-lg transition disabled:opacity-50"
+                            >
+                                {isUploading ? "Uploading..." : "Upload"}
+                            </button>
+
+                        </div>
+                    )}
 
                 </div>
 
