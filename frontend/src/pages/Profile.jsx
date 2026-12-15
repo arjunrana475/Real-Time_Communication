@@ -1,7 +1,9 @@
 import { useState, useEffect, useRef } from "react";
 import { useAuthStore } from "../stores/auth.store";
-import { useNavigate } from "react-router-dom";
+import { replace, useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
+import { logout } from "../api/auth.api";
+import { FiLogOut } from "react-icons/fi";
 import {
     FiArrowLeft,
     FiUser,
@@ -36,6 +38,9 @@ const Profile = () => {
     const fileInputRef = useRef(null); //Provides access to the hidden file input
     const [selectedFile, setSelectedFile] = useState(null); //Stores the actual image file for uploading
     const [previewUrl, setPreviewUrl] = useState(null); //Stores the temporary URL for displaying the image
+
+    const [isLoggingOut, setIsLoggingOut] = useState(false);
+    const clearAuth = useAuthStore(state => state.clearAuth);
 
     const [showBioOptions, setShowBioOptions] = useState(false);
     const [isEditing, setIsEditing] = useState(false);
@@ -222,6 +227,26 @@ const Profile = () => {
             URL.revokeObjectURL(url);
         };
     }, [selectedFile]);
+
+    const handleLogout = async () => {
+        if (isLoggingOut) return;
+        setIsLoggingOut(true);
+        try {
+            const response = await logout();
+            if (!response.success) {
+                toast.error(response.message || "Failed to logout");
+                return;
+            }
+            clearAuth();
+            toast.success("Logged out successfully");
+            navigate("/login", { replace: true });
+        } catch (err) {
+            toast.error(err.response?.data?.message || "Failed to logout");
+        }
+        finally {
+            setIsLoggingOut(false);
+        }
+    };
 
     return (
         <div className="min-h-screen flex items-center justify-center bg-[#0b141a] px-4 py-8">
@@ -561,6 +586,15 @@ const Profile = () => {
                     )}
 
                 </form>
+                <button
+                    type="button"
+                    onClick={handleLogout}
+                    disabled={isLoggingOut || isUploading || isSubmitting}
+                    className="w-full flex items-center justify-center gap-2 border border-red-500 text-red-500 hover:bg-red-500/10 py-3 rounded-lg transition disabled:opacity-50"
+                >
+                    <FiLogOut />
+                    {isLoggingOut ? "Logging out..." : "Logout"}
+                </button>
             </div>
         </div>
     );

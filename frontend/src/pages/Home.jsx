@@ -3,6 +3,7 @@ import { getMe } from "../api/user.api";
 import toast from "react-hot-toast";
 import { useNavigate } from "react-router-dom";
 
+
 function Home() {
     const user = useAuthStore(state => state.user);
     const navigate = useNavigate();
@@ -33,9 +34,13 @@ function Home() {
             >
                 Fetch My Profile
             </button>
+
             <button onClick={() => navigate("/profile")} className="bg-[#00a884] px-6 py-3 rounded-lg">
                 My Profile
             </button>
+
+          
+           
 
         </div>
     );

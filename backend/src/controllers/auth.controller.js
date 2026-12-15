@@ -120,7 +120,12 @@ export const verifyOTP = async (req, res) => {
                 id: user._id,
                 email: user.email,
                 name: user.name,
-                isProfileComplete: user.isProfileComplete
+                username: user.username,
+                image: user.image,
+                bio: user.bio,
+                isProfileComplete: user.isProfileComplete,
+                lastSeen: user.lastSeen,
+                createdAt: user.createdAt
             }
         });
 
