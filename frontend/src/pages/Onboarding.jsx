@@ -1,13 +1,14 @@
-import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useForm } from "react-hook-form";
 
+import { useEffect, useState } from "react";
 import { Navigate } from "react-router-dom";
-import { useState, useEffect } from "react";
 
-import { useAuthStore } from '../stores/auth.store'
-import { onboardingSchema } from "../utils/onboarding.schema";
+import toast from "react-hot-toast";
+import { checkUsername, completeProfile } from "../api/user.api";
 import { useDebounce } from "../hooks/useDebounce";
-import { checkUsername } from "../api/user.api";
+import { useAuthStore } from '../stores/auth.store';
+import { onboardingSchema } from "../utils/onboarding.schema";
 
 const Onboarding = () => {
     const {
@@ -26,6 +27,7 @@ const Onboarding = () => {
         mode: "onChange"//Determines when validation happens
     });
     const user = useAuthStore(state => state.user);
+    const setUser = useAuthStore(state => state.setUser);
     const username = watch("username");
     const bio = watch("bio");
 
@@ -43,7 +45,7 @@ const Onboarding = () => {
         const availability = async () => {
             setUsernameStatus("checking");
             try {
-                const response =await checkUsername(debouncedUsername);
+                const response = await checkUsername(debouncedUsername);
                 if (active) setUsernameStatus(response.available ? "available" : "taken");
             }
             catch (error) {
@@ -54,10 +56,23 @@ const Onboarding = () => {
         return () => {
             active = false;
         };
-    },[debouncedUsername,normalizedUsername])
+    }, [debouncedUsername, normalizedUsername])
 
-    const onSubmit = (data) => {
-        console.log(data);
+    const onSubmit = async (data) => {
+        if (usernameStatus !== "available" || data.username !== debouncedUsername) {
+            toast.error("Please chooose an available username");
+            return;
+        }
+        try {
+            const response = await completeProfile(data);
+            setUser(response.user);
+            toast.success("Profile completed successfully!");
+        }
+        catch (error) {
+            toast.error(
+                error.response?.data?.message || "Failed to complete profile"
+            );
+        }
     };
 
     if (user.isProfileComplete) return <Navigate to="/home" replace />
@@ -159,7 +174,11 @@ const Onboarding = () => {
 
                     <button
                         type="submit"
-                        disabled={isSubmitting}
+                        disabled={
+                            isSubmitting ||
+                            usernameStatus !== "available" ||
+                            normalizedUsername !== debouncedUsername
+                        }
                         className="w-full bg-[#00a884] hover:bg-[#008f72] 
     text-white font-semibold py-3 rounded-lg transition 
     disabled:opacity-50 disabled:cursor-not-allowed"
