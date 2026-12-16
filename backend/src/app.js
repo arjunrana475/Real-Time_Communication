@@ -5,6 +5,7 @@ import cors from "cors";
 import connectDB from "./config/db.js"
 import authRoutes from "./routes/auth.routes.js"
 import userRoutes from "./routes/user.routes.js"
+import conversationRoutes from "./routes/conversation.routes.js";
 import { connectRedis } from "./config/redis.js";
 import { connectRabbitMQ } from "./config/rabbitmq.js";
 import { errorHandler } from "./middlewares/error.middleware.js";
@@ -22,6 +23,7 @@ app.use(express.json());
 app.use(cookieParser());
 app.use("/api/auth", authRoutes);
 app.use("/api/user", userRoutes);
+app.use("/api/conversation", conversationRoutes);
 app.use(errorHandler);
 
 
