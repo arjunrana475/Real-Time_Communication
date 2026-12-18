@@ -9,7 +9,7 @@ export const createPrivateConversation = async (userId, receiverId) => {
         throw error;
     }
     if (userId.toString().toLowerCase() === receiverId.toString().toLowerCase()) {
-        const error = new Error("Cant talk with yourself");
+        const error = new Error("Cant Talk with yourself");
         error.statusCode = 400;
         throw error;
     }
@@ -49,5 +49,15 @@ export const createPrivateConversation = async (userId, receiverId) => {
         }
         throw error;
     }
+};
 
+export const getUserConversations = async (userId) => {
+    const conversations = await Conversation.find({
+        participants: userId
+    })
+        .sort({ latestMessageAt: -1 })
+        .select("type participants name Image latestMessage latestMessageAt createdAt")
+        .populate("participants", "name username image");
+
+    return conversations;
 };
