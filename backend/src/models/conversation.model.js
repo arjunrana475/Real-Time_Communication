@@ -76,6 +76,10 @@ const conversationSchema = new mongoose.Schema(
                 message: "Invalid admins: check count, duplicates and membership"
             }
         },
+        onlyAdminsCanSendMessages: {
+            type: Boolean,
+            default: false
+        },
         latestMessage: {
             type: mongoose.Schema.Types.ObjectId,
             ref: "Message",
@@ -105,7 +109,7 @@ conversationSchema.index(
         }
     }
 );
-conversationSchema.index({ participants: 1, latestMessageAt: -1 });
+conversationSchema.index({ participants: 1, latestMessageAt: -1, _id: -1 });
 
 
 const Conversation = mongoose.model("Conversation", conversationSchema);
