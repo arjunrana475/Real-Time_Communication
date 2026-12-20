@@ -1,0 +1,31 @@
+import { create } from "zustand";
+
+export const useConversationStore = create((set) => ({
+
+    // State
+    conversations: [],
+    activeConversationId: null,
+    isLoading: false,
+    page: 1,
+    hasMore: true,
+
+    // Actions
+    setConversations: (conversations) => set({ conversations }),
+
+    setActiveConversationId: (activeConversationId) =>
+        set({ activeConversationId }),
+
+    setLoading: (isLoading) => set({ isLoading }),
+
+    setPage: (page) => set({ page }),
+
+    setHasMore: (hasMore) => set({ hasMore }),
+
+    clearConversations: () => set({
+        conversations: [],
+        activeConversationId: null,
+        isLoading: false,
+        page: 1,
+        hasMore: true
+    })
+}));
