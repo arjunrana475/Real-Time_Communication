@@ -10,16 +10,25 @@ export const fetchConversations = async () => {
     const {
         setConversations,
         setLoading,
-        setHasMore
+        setHasMore,
+        setError
     } = useConversationStore.getState();
 
     setLoading(true);
+    setError(null);
 
     try {
         const response = await getConversations();
 
         setConversations(response.conversations);
         setHasMore(response.hasMore);
+    } catch (error) {
+        setError(
+            error.response?.data?.message ||
+            "Failed to fetch conversations"
+        );
+
+        throw error;
     } finally {
         setLoading(false);
     }
@@ -36,7 +45,7 @@ export const useConversations = () => {
 
     useEffect(() => {
         fetchConversations().catch(() => {
-            toast.error("Failed to fetch conversations");
+            // Error is already stored in Zustand.
         });
     }, []);
 

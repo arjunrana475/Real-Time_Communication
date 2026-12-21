@@ -26,6 +26,7 @@ export const useConversationStore = create((set) => ({
         activeConversationId: null,
         isLoading: false,
         page: 1,
+        error: null,
         hasMore: true
     }),
     updateConversation: (conversationId, updates) =>
@@ -46,4 +47,7 @@ export const useConversationStore = create((set) => ({
                     ? null
                     : state.activeConversationId
         })),
+    error: null,
+
+    setError: (error) => set({ error }),
 }));
