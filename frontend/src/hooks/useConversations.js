@@ -6,29 +6,33 @@ import {
 import { useConversationStore } from "../stores/conversation.store";
 import toast from "react-hot-toast";
 
+export const fetchConversations = async () => {
+    const {
+        setConversations,
+        setLoading,
+        setHasMore
+    } = useConversationStore.getState();
+
+    setLoading(true);
+
+    try {
+        const response = await getConversations();
+
+        setConversations(response.conversations);
+        setHasMore(response.hasMore);
+    } finally {
+        setLoading(false);
+    }
+};
+
 export const useConversations = () => {
     const {
         conversations,
         isLoading,
         activeConversationId,
-        setConversations,
         setLoading,
-        setHasMore,
         setActiveConversationId
     } = useConversationStore();
-
-    const fetchConversations = async () => {
-        setLoading(true);
-
-        try {
-            const response = await getConversations();
-
-            setConversations(response.conversations);
-            setHasMore(response.hasMore);
-        } finally {
-            setLoading(false);
-        }
-    };
 
     useEffect(() => {
         fetchConversations().catch(() => {

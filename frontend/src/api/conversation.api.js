@@ -38,3 +38,27 @@ export const addGroupMembers = async (conversationId, participants) => {
 
     return response.data;
 };
+
+export const removeGroupMember = async (conversationId, participantId) => {
+    const response = await api.delete(
+        `/conversation/group/${conversationId}/members/${participantId}`
+    );
+
+    return response.data;
+};
+
+export const promoteAdmin = async (conversationId, participantId) => {
+    const response = await api.patch(
+        `/conversation/group/${conversationId}/admins/${participantId}`
+    );
+
+    return response.data;
+};
+
+export const demoteAdmin = async (conversationId, participantId) => {
+    const response = await api.delete(
+        `/conversation/group/${conversationId}/admins/${participantId}`
+    );
+
+    return response.data;
+};
