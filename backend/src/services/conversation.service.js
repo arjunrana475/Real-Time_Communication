@@ -73,7 +73,7 @@ export const getUserConversations = async (userId, page = 1, limit = 20) => {
         participants: userId
     })
         .sort({ latestMessageAt: -1, _id: -1 })
-        .select("type participants name image latestMessage latestMessageAt createdAt")
+        .select("type participants name image latestMessage latestMessageAt createdAt admins onlyAdminsCanSendMessages")
         .populate("participants", "name username image")
         .skip(skip)
         .limit(limit + 1);
@@ -241,6 +241,7 @@ export const addGroupParticipants = async ( userId, conversationId, participants
 
     return updatedGroup;
 };
+
 export const removeGroupParticipant = async ( userId,  conversationId, participantId) => {
     if (!mongoose.isObjectIdOrHexString(conversationId)) {
         const error = new Error("Invalid conversation ID");

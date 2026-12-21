@@ -27,5 +27,13 @@ export const useConversationStore = create((set) => ({
         isLoading: false,
         page: 1,
         hasMore: true
-    })
+    }),
+    updateConversation: (conversationId, updates) =>
+        set(state => ({
+            conversations: state.conversations.map(conversation =>
+                conversation._id === conversationId
+                    ? { ...conversation, ...updates }
+                    : conversation
+            )
+        })),
 }));

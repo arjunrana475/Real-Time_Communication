@@ -21,3 +21,20 @@ export const createGroupConversation = async (name, participants) => {
     });
     return response.data;
 };
+
+export const renameGroup = async (conversationId, name) => {
+    const response = await api.patch(
+        `/conversation/group/${conversationId}`,
+        { name }
+    );
+
+    return response.data;
+};
+export const addGroupMembers = async (conversationId, participants) => {
+    const response = await api.post(
+        `/conversation/group/${conversationId}/members`,
+        { participants }
+    );
+
+    return response.data;
+};
