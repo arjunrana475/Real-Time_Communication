@@ -36,4 +36,14 @@ export const useConversationStore = create((set) => ({
                     : conversation
             )
         })),
+    removeConversation: (conversationId) =>
+        set(state => ({
+            conversations: state.conversations.filter(
+                conversation => conversation._id !== conversationId
+            ),
+            activeConversationId:
+                state.activeConversationId === conversationId
+                    ? null
+                    : state.activeConversationId
+        })),
 }));

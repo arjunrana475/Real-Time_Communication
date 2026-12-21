@@ -3,7 +3,7 @@ import EmptyChat from "./EmptyChat";
 import ChatHeader from "./ChatHeader";
 import MessageList from "./MessageList";
 import { useState } from "react";
-import GroupInfoPanel from "./GroupInfoPanel";
+import GroupInfoPanel from "../group/GroupInfoPanel.jsx";
 
 function ChatWindow() {
     const { conversations, activeConversationId } = useConversationStore();

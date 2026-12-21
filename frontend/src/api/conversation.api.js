@@ -62,3 +62,23 @@ export const demoteAdmin = async (conversationId, participantId) => {
 
     return response.data;
 };
+
+export const updateGroupPermissions = async (
+    conversationId,
+    onlyAdminsCanSendMessages
+) => {
+    const response = await api.patch(
+        `/conversation/group/${conversationId}/permissions`,
+        { onlyAdminsCanSendMessages }
+    );
+
+    return response.data;
+};
+
+export const leaveGroup = async (conversationId) => {
+    const response = await api.delete(
+        `/conversation/group/${conversationId}/leave`
+    );
+
+    return response.data;
+};

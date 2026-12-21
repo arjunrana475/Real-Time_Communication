@@ -4,7 +4,7 @@ import SearchResults from "./SearchResults";
 import ConversationList from "./ConversationList";
 import { useUserSearch } from "../../hooks/useUserSearch";
 import { useConversations } from "../../hooks/useConversations";
-import CreateGroupModal from "./CreateGroupModal";
+import CreateGroupModal from "../group/CreateGroupModal.jsx";
 import { useState } from "react";
 
 function Sidebar() {
