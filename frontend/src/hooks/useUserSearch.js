@@ -11,7 +11,7 @@ export const useUserSearch = () => {
     const debouncedQuery = useDebounce(searchQuery.trim(), 500);
 
     useEffect(() => {
-        if (!debouncedQuery) {
+        if (debouncedQuery.length < 2) {
             setSearchResults([]);
             setIsSearching(false);
             return;
@@ -52,7 +52,9 @@ export const useUserSearch = () => {
         searchQuery,
         setSearchQuery,
         searchResults,
-        isSearching: isSearching || searchQuery.trim() !== debouncedQuery,
+        isSearching:
+            searchQuery.trim().length >= 2 &&
+            (isSearching || searchQuery.trim() !== debouncedQuery),
         clearSearch
     };
 };
