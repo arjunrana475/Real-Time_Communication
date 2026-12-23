@@ -9,6 +9,8 @@ import conversationRoutes from "./routes/conversation.routes.js";
 import { connectRedis } from "./config/redis.js";
 import { connectRabbitMQ } from "./config/rabbitmq.js";
 import { errorHandler } from "./middlewares/error.middleware.js";
+import messageRoutes from "./routes/message.routes.js";
+
 
 dotenv.config();
 
@@ -21,11 +23,13 @@ app.use(cors({
 
 app.use(express.json());
 app.use(cookieParser());
+
 app.use("/api/auth", authRoutes);
 app.use("/api/user", userRoutes);
 app.use("/api/conversation", conversationRoutes);
-app.use(errorHandler);
+app.use("/api/message", messageRoutes);
 
+app.use(errorHandler);
 
 const PORT = process.env.PORT || 5000;
 

@@ -62,3 +62,83 @@ export const sendTextMessage = async (senderId, conversationId, content) => {
         await session.endSession();
     }
 };
+
+export const getMessages = async ( userId, conversationId, cursor = null, limit = 30) => {
+    const createError = (message, statusCode) => {
+        return Object.assign(new Error(message), { statusCode });
+    };
+
+    if (!mongoose.isObjectIdOrHexString(conversationId)) {
+        throw createError("Invalid conversation ID", 400);
+    }
+
+    limit = Number(limit);
+
+    if (!Number.isInteger(limit) || limit < 1 || limit > 50) {
+        throw createError("Invalid limit", 400);
+    }
+
+    const conversation = await Conversation.findById(conversationId)
+        .select("participants");
+
+    if (!conversation) {
+        throw createError("Conversation not found", 404);
+    }
+
+    const isParticipant = conversation.participants.some(
+        id => id.toString() === userId.toString()
+    );
+
+    if (!isParticipant) {
+        throw createError("Access denied", 403);
+    }
+
+    // Pagination logic 
+    const filter = { conversationId };
+
+    if (cursor !== null) {
+        if (!mongoose.isObjectIdOrHexString(cursor)) {
+            throw createError("Invalid cursor", 400);
+        }
+
+        const cursorMessage = await Message.findOne({
+            _id: cursor,
+            conversationId
+        }).select("createdAt");
+
+        if (!cursorMessage) {
+            throw createError("Cursor message not found", 404);
+        }
+
+        filter.$or = [ // $or represents logical OR
+            { createdAt: { $lt: cursorMessage.createdAt } },  //$lt means less than.
+            {
+                createdAt: cursorMessage.createdAt,
+                _id: { $lt: cursorMessage._id }
+            }
+        ];
+    }
+
+    const messages = await Message.find(filter)
+        .sort({ createdAt: -1, _id: -1 })
+        .limit(limit + 1)
+        .populate("senderId", "name username image")
+        .select("-media.publicId -__v")
+        .lean();
+
+    const hasMore = messages.length > limit;
+
+    if (hasMore) {
+        messages.pop();
+    }
+
+    const nextCursor = hasMore
+        ? messages[messages.length - 1]._id
+        : null;
+
+    return {
+        messages: messages.reverse(),
+        hasMore,
+        nextCursor
+    };
+};
