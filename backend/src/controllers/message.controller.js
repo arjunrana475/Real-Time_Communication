@@ -24,7 +24,7 @@ export const sendTextMessageController = async (req, res) => {
         return res.status(statusCode).json({
             success: false,
             message: statusCode === 500
-                ? "Internal server error"
+                ? "Internal server error."
                 : error.message
         });
     }
@@ -51,7 +51,7 @@ export const getMessagesController = async (req, res) => {
         return res.status(statusCode).json({
             success: false,
             message: statusCode === 500
-                ? "Internal server error"
+                ? "Internal server error occured"
                 : error.message
         });
     }
