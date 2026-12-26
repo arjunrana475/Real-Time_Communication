@@ -75,6 +75,10 @@ export const getUserConversations = async (userId, page = 1, limit = 20) => {
         .sort({ latestMessageAt: -1, _id: -1 })
         .select("type participants name image latestMessage latestMessageAt createdAt admins onlyAdminsCanSendMessages")
         .populate("participants", "name username image")
+        .populate({
+            path: "latestMessage",
+            select: "content type senderId createdAt viewOnce isDeleted"
+        })
         .skip(skip)
         .limit(limit + 1);
 

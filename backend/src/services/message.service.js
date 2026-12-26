@@ -93,10 +93,10 @@ export const getMessages = async ( userId, conversationId, cursor = null, limit 
         throw createError("Access denied", 403);
     }
 
-    // Pagination logic 
-    const filter = { conversationId };
+    // Pagination logic .
+    const filter = { conversationId }; // Ensures we fetch messages belonging to this particular conversation.
 
-    if (cursor !== null) {
+    if (cursor !== null) { // If a cursor exists, the user is requesting older messages rather than opening the chat for the first time.
         if (!mongoose.isObjectIdOrHexString(cursor)) {
             throw createError("Invalid cursor", 400);
         }
@@ -104,12 +104,15 @@ export const getMessages = async ( userId, conversationId, cursor = null, limit 
         const cursorMessage = await Message.findOne({
             _id: cursor,
             conversationId
-        }).select("createdAt");
+        }).select("createdAt"); // Fetches the cursor message's timestamp and ensures that the cursor belongs to the same conversation.
 
         if (!cursorMessage) {
             throw createError("Cursor message not found", 404);
         }
-
+         
+//         Fetches messages satisfying either condition:
+//         - Messages created before the cursor message.
+// - Messages having the same timestamp but a smaller ID.
         filter.$or = [ // $or represents logical OR
             { createdAt: { $lt: cursorMessage.createdAt } },  //$lt means less than.
             {
