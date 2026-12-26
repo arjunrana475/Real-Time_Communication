@@ -1,6 +1,6 @@
 import cloudinary from "../config/cloudinary.js";
 
-export const uploadImage = (buffer) => {
+export const uploadImage = (buffer, options = {}) => {
 
     return new Promise((resolve, reject) => {
 
@@ -26,14 +26,12 @@ export const uploadImage = (buffer) => {
     });
 };
 
-export const deleteImage = async (publicId) => {
-
-    if (!publicId) {
-        return;
-    }
+export const deleteImage = async (publicId, type = "upload") => {
+    if (!publicId) return;
 
     return await cloudinary.uploader.destroy(publicId, {
         resource_type: "image",
+        type,
         invalidate: true
     });
 //     Cloudinary delivers images through a CDN.
@@ -42,4 +40,14 @@ export const deleteImage = async (publicId) => {
 
 //         invalidate: true --> requests invalidation of those cached copies.It is not necessarily instantaneous.
     
+};
+
+
+export const getAuthenticatedMediaUrl = (publicId, resourceType = "image") => {
+    return cloudinary.url(publicId, {
+        resource_type: resourceType, //	Image or video (Cloudinary also handles audio under video).
+        type: "authenticated", // 	Access protected media.
+        sign_url: true, // 	Generate a cryptographically signed URL.
+        secure: true //	Use HTTPS.
+    });
 };

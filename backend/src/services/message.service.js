@@ -2,45 +2,61 @@ import mongoose from "mongoose";
 import Message from "../models/message.model.js";
 import Conversation from "../models/conversation.model.js";
 
-export const sendTextMessage = async (senderId, conversationId, content) => {
-    const createError = (message, statusCode) => {
-        return Object.assign(new Error(message), { statusCode });
-    };
+import { validateImage } from "../utils/image.js";
+import { uploadImage, deleteImage, getAuthenticatedMediaUrl } from "../services/cloudinary.service.js";
 
+const createError = (message, statusCode) => {
+    return Object.assign(new Error(message), { statusCode });
+};
+
+// Reusable permission check for sending messages
+const validateMessagePermission = async (senderId, conversationId, session = null) => {
     if (!mongoose.isObjectIdOrHexString(conversationId)) {
         throw createError("Invalid conversation ID", 400);
     }
 
-    if ( typeof content !== "string" || !content.trim() || content.trim().length > 5000 ) {
+    const conversation = await Conversation.findById(conversationId).session(session);
+
+    if (!conversation) {
+        throw createError("Conversation not found", 404);
+    }
+
+    const isParticipant = conversation.participants.some(
+        id => id.toString() === senderId.toString()
+    );
+
+    if (!isParticipant) {
+        throw createError("Access denied", 403);
+    }
+
+    const isAdmin = conversation.admins.some( id => id.toString() === senderId.toString() );
+
+    if ( conversation.type === "group" && conversation.onlyAdminsCanSendMessages && !isAdmin) {
+        throw createError("Only admins can send messages", 403);
+    }
+
+    
+    return conversation;
+};
+
+
+
+
+export const sendTextMessage = async ( senderId, conversationId, content) => {
+    if (  typeof content !== "string" || !content.trim() || content.trim().length > 5000 ) {
         throw createError("Invalid message content", 400);
     }
-    // A session is a logical context that allows MongoDB to associate multiple database operations with each other.
-    const session = await mongoose.startSession(); //Creating a session alone does not start a transaction.
+
+    const session = await mongoose.startSession();
 
     try {
         return await session.withTransaction(async () => {
 
-            const conversation = await Conversation.findById(conversationId).session(session);
-
-            if (!conversation) {
-                throw createError("Conversation not found", 404);
-            }
-
-            const isParticipant = conversation.participants.some(
-                id => id.toString() === senderId.toString()
+            const conversation = await validateMessagePermission(
+                senderId,
+                conversationId,
+                session
             );
-
-            if (!isParticipant) {
-                throw createError("Access denied", 403);
-            }
-
-            const isAdmin = conversation.admins.some(
-                id => id.toString() === senderId.toString()
-            );
-
-            if ( conversation.type === "group" && conversation.onlyAdminsCanSendMessages &&  !isAdmin ) {
-                throw createError("Only admins can send messages", 403);
-            }
 
             const message = new Message({
                 conversationId,
@@ -63,11 +79,7 @@ export const sendTextMessage = async (senderId, conversationId, content) => {
     }
 };
 
-export const getMessages = async ( userId, conversationId, cursor = null, limit = 30) => {
-    const createError = (message, statusCode) => {
-        return Object.assign(new Error(message), { statusCode });
-    };
-
+export const getMessages = async ( userId, conversationId, cursor = null,  limit = 30) => {
     if (!mongoose.isObjectIdOrHexString(conversationId)) {
         throw createError("Invalid conversation ID", 400);
     }
@@ -78,25 +90,22 @@ export const getMessages = async ( userId, conversationId, cursor = null, limit 
         throw createError("Invalid limit", 400);
     }
 
-    const conversation = await Conversation.findById(conversationId)
-        .select("participants");
+    const conversation = await Conversation.findById(conversationId).select("participants");
 
     if (!conversation) {
         throw createError("Conversation not found", 404);
     }
 
-    const isParticipant = conversation.participants.some(
-        id => id.toString() === userId.toString()
-    );
+    const isParticipant = conversation.participants.some( id => id.toString() === userId.toString() );
 
     if (!isParticipant) {
         throw createError("Access denied", 403);
     }
 
-    // Pagination logic .
-    const filter = { conversationId }; // Ensures we fetch messages belonging to this particular conversation.
+    // Cursor-based pagination
+    const filter = { conversationId };
 
-    if (cursor !== null) { // If a cursor exists, the user is requesting older messages rather than opening the chat for the first time.
+    if (cursor !== null) {
         if (!mongoose.isObjectIdOrHexString(cursor)) {
             throw createError("Invalid cursor", 400);
         }
@@ -104,17 +113,14 @@ export const getMessages = async ( userId, conversationId, cursor = null, limit 
         const cursorMessage = await Message.findOne({
             _id: cursor,
             conversationId
-        }).select("createdAt"); // Fetches the cursor message's timestamp and ensures that the cursor belongs to the same conversation.
+        }).select("createdAt");
 
         if (!cursorMessage) {
             throw createError("Cursor message not found", 404);
         }
-         
-//         Fetches messages satisfying either condition:
-//         - Messages created before the cursor message.
-// - Messages having the same timestamp but a smaller ID.
-        filter.$or = [ // $or represents logical OR
-            { createdAt: { $lt: cursorMessage.createdAt } },  //$lt means less than.
+
+        filter.$or = [
+            { createdAt: { $lt: cursorMessage.createdAt } },
             {
                 createdAt: cursorMessage.createdAt,
                 _id: { $lt: cursorMessage._id }
@@ -131,9 +137,7 @@ export const getMessages = async ( userId, conversationId, cursor = null, limit 
 
     const hasMore = messages.length > limit;
 
-    if (hasMore) {
-        messages.pop();
-    }
+    if (hasMore) messages.pop();
 
     const nextCursor = hasMore
         ? messages[messages.length - 1]._id
@@ -143,5 +147,122 @@ export const getMessages = async ( userId, conversationId, cursor = null, limit 
         messages: messages.reverse(),
         hasMore,
         nextCursor
+    };
+};
+
+export const sendImageMessage = async (senderId, conversationId, Buffer, content = "") => {
+    if (!Buffer.isBuffer(buffer) || !buffer.length) {
+        throw createError("Image is required", 400);
+    }
+    if (typeof content !== "string" || content.trim().length > 5000) {
+        throw createError("Invalid caption", 400);
+    }
+    await validateMessagePermission(senderId, conversationId);
+    const fileType = await validateImage(buffer);
+
+    const result = await uploadImage(buffer, {
+        folder: "whatsapp-clone/messages",
+        type: "authenticated"
+    });
+
+    const messageId = new mongoose.Types.ObjectId();
+
+    try {
+        const session = await mongoose.startSession();
+
+        try {
+            return await session.withTransaction(async () => {
+
+                const conversation = await validateMessagePermission( //Rechecking permissions: The sender might have been removed from the group during the Cloudinary upload.
+                    senderId,
+                    conversationId,
+                    session
+                );
+
+                const message = new Message({
+                    _id: messageId,
+                    conversationId,
+                    senderId,
+                    type: "image",
+                    content: content.trim(),
+                    media: {
+                        publicId: result.public_id,
+                        mimeType: fileType.mime,
+                        size: buffer.length
+                    }
+                });
+
+                await message.save({ session });
+
+                conversation.latestMessage = message._id;
+                conversation.latestMessageAt = message.createdAt;
+
+                await conversation.save({ session });
+
+                const response = message.toObject();
+                delete response.media.publicId;
+
+                return response;
+            });
+        } finally {
+            await session.endSession();
+        }
+    } catch (error) { //Compensating transaction: If the database transaction definitely fails, delete the uploaded image.
+        if (!error.hasErrorLabel?.("UnknownTransactionCommitResult")) { 
+            await deleteImage(result.public_id, "authenticated")
+                .catch(console.error);
+        } else {
+            console.error("Uncertain commit outcome:", messageId);
+        }
+        throw error;
+    }
+}
+
+export const getMessageMedia = async (userId, messageId) => {
+    if (!mongoose.isObjectIdOrHexString(messageId)) {
+        throw createError("Invalid message ID", 400);
+    }
+    const message = await Message.findById(messageId);
+
+    if (!message || message.isDeleted) {
+        throw createError("Message not found", 404);
+    }
+    if (!["image", "audio"].includes(message.type) || !message.media?.publicId) {
+        throw createError("Message does not contain media", 400);
+    }
+
+    const conversation = await Conversation.findById(message.conversationId);
+
+    if (!conversation) {
+        throw createError("Conversation not found", 404);
+    }
+    const isParticipant = conversation.participants.some(
+        id => id.toString() === userId.toString()
+    );
+    if (!isParticipant) {
+        throw createError("Access denied", 403);
+    }
+    if (message.viewOnce) {
+        throw createError("View-once media access denied", 403);
+    }
+
+    const resourceType = message.type === "audio" ? "video" : "image";
+
+    const url = getAuthenticatedMediaUrl(
+        message.media.publicId,
+        resourceType
+    );
+
+    const response = await fetch(url, {  
+        signal: AbortSignal.timeout(30000) //AbortSignal.timeout(30000) — aborts the fetch after 30 seconds. I've chosen this timeout for now.
+    });//If the transfer is still incomplete after 30 seconds, it gets aborted.
+
+    if (!response.ok || !response.body) {
+        throw createError("Failed to retrieve media", 502);
+    }
+
+    return {
+        stream: response.body, //response.body : a readable stream of incoming media bytes, rather than the entire downloaded file.
+        mimeType: message.media.mimeType
     };
 };
