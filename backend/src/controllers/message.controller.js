@@ -62,7 +62,13 @@ export const getMessagesController = async (req, res) => {
 export const sendImageMessageController = async (req, res) => {
     try {
         const senderId = req.user.id;
-        const { conversationId, content } = req.body;
+        const { conversationId, content, viewOnce = "false" } = req.body;
+        if (!["true", "false"].includes(viewOnce)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid viewOnce value"
+            });
+        }
         const buffer = req.file?.buffer;
         
         if (!buffer) return res.status(400).json({
@@ -71,7 +77,7 @@ export const sendImageMessageController = async (req, res) => {
         })
 
         const result = await sendImageMessage(
-            senderId, conversationId, buffer, content
+            senderId, conversationId, buffer, content , viewOnce ==="true"
         );
 
         return res.status(201).json({

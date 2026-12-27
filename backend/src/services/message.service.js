@@ -150,12 +150,15 @@ export const getMessages = async ( userId, conversationId, cursor = null,  limit
     };
 };
 
-export const sendImageMessage = async (senderId, conversationId, Buffer, content = "") => {
+export const sendImageMessage = async (senderId, conversationId, buffer, content = "", viewOnce = false) => {
     if (!Buffer.isBuffer(buffer) || !buffer.length) {
         throw createError("Image is required", 400);
     }
     if (typeof content !== "string" || content.trim().length > 5000) {
         throw createError("Invalid caption", 400);
+    }
+    if (typeof viewOnce !== "boolean" ) {
+        throw createError("Invalid viewOnce type", 400);
     }
     await validateMessagePermission(senderId, conversationId);
     const fileType = await validateImage(buffer);
@@ -189,7 +192,8 @@ export const sendImageMessage = async (senderId, conversationId, Buffer, content
                         publicId: result.public_id,
                         mimeType: fileType.mime,
                         size: buffer.length
-                    }
+                    },
+                    viewOnce,
                 });
 
                 await message.save({ session });
@@ -243,7 +247,29 @@ export const getMessageMedia = async (userId, messageId) => {
         throw createError("Access denied", 403);
     }
     if (message.viewOnce) {
-        throw createError("View-once media access denied", 403);
+        if (message.senderId.toString() === userId.toString()) {
+            throw createError("Sender cannot open view-once image", 403);
+        }
+        // findOneAndUpdate(filter, update, options)
+        const updatedMessage = await Message.findOneAndUpdate(
+            { // Checks whether the user hasn't viewed the image.
+                _id: messageId,
+                viewOnce: true,
+                isDeleted: false,
+                viewedBy: { $ne: userId }
+            },
+            {
+                $addToSet: { viewedBy: userId } //Adds the user to viewedBy.
+            },
+            {
+                new: true //Returns the updated document.
+            }
+            // Question: If the same user sends two simultaneous requests, what will updatedMessage contain for the second request ?
+            // Solution: The second query will execute, but its filter will no longer match, so updatedMessage will be null.
+        );
+        if (!updatedMessage) {
+            throw createError("Image already viewed or unavailable", 403);
+        }
     }
 
     const resourceType = message.type === "audio" ? "video" : "image";
