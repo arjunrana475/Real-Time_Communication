@@ -3,7 +3,7 @@ import multer from "multer";
 const storage = multer.memoryStorage();
 //Multer stores the uploaded file temporarily in RAM as a Node.js Buffer
 
-const fileFilter = (req, file, cb) => {
+const videoFilter = (req, file, cb) => {
 //Multer calls this function when it encounters an uploaded file.
 
     const allowedTypes = [
@@ -22,15 +22,43 @@ const fileFilter = (req, file, cb) => {
     cb(null, true);
     // The cb parameter is a callback function that tells Multer how to proceed.
     // cb(null, true) -->	Accept the file
-    // cb(null, true) -->	Accept the file
     // cb(null, false) -->	Skip the file
 };
 
 export const upload = multer({
     storage,
-    fileFilter,
+    fileFilter: videoFilter,
     limits: {
         fileSize: 5 * 1024 * 1024,
         files: 1
     }
 });
+
+const audioFilter = (req, file, cb) => {
+
+    const allowedTypes = [
+        "audio/mpeg",
+        "audio/wav",
+        "audio/ogg",
+        "audio/webm",
+        "audio/mp4",
+    ];
+
+    if (!allowedTypes.includes(file.mimetype)) {
+        const error = new Error("Invalid mimeType");
+        error.statusCode = 400;
+
+        return cb(error);
+    }
+
+    cb(null, true);
+};
+
+export const uploadAudio = multer({
+    storage,
+    fileFilter: audioFilter,
+    limits: {
+        fileSize: 10 * 1024 * 1024,
+        files: 1
+    },
+})

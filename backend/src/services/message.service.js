@@ -222,7 +222,7 @@ export const sendImageMessage = async (senderId, conversationId, buffer, content
     }
 }
 
-export const getMessageMedia = async (userId, messageId) => {
+export const getMessageMedia = async (userId, messageId, consumeViewOnce = false) => {
     if (!mongoose.isObjectIdOrHexString(messageId)) {
         throw createError("Invalid message ID", 400);
     }
@@ -246,7 +246,15 @@ export const getMessageMedia = async (userId, messageId) => {
     if (!isParticipant) {
         throw createError("Access denied", 403);
     }
+    
+    if (consumeViewOnce && !message.viewOnce) { // rejecting normal media when consumeViewOnce is true.
+        throw createError("Not a view-once image", 400);
+    }
+    
     if (message.viewOnce) {
+        if (!consumeViewOnce) {
+            throw createError("Use view-once endpoint", 403);
+        }
         if (message.senderId.toString() === userId.toString()) {
             throw createError("Sender cannot open view-once image", 403);
         }

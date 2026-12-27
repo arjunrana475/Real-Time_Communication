@@ -122,9 +122,30 @@ export const getMessageMediaController = async (req, res) => {
         const statusCode = e.statusCode || 500;
         return res.status(statusCode).json({
             success: false,
-            message: statusCode === 500
-                ? "Internal server error"
-                : e.message
+            message: statusCode === 500 ? "Internal server error" : e.message
         });
-    }    
+    }   
+}
+
+export const openViewOnceController = async (req, res) => {
+    try {
+        const userId = req.user.id;
+        const { messageId} = req.params;
+        const { stream, mimeType } = await getMessageMedia(userId, messageId,true);
+        res.setHeader("Content-Type", mimeType);
+        res.setHeader("Cache-Control", "private, no-store");
+        res.setHeader("X-Content-Type-Options", "nosniff");
+        await pipeline(Readable.fromWeb(stream), res); 
+    }
+    catch (e) {
+        if (res.headersSent || res.destroyed) {
+            if (!res.destroyed) res.destroy();
+            return;
+        }
+        const statusCode = e.statusCode || 500;
+        return res.status(statusCode).json({
+            success: false,
+            message: statusCode === 500 ? "Internal server error" : e.message
+        });
+    }
 }
