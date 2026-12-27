@@ -3,11 +3,13 @@ import Message from "../models/message.model.js";
 import Conversation from "../models/conversation.model.js";
 
 import { validateImage } from "../utils/image.js";
-import { uploadImage, deleteImage, getAuthenticatedMediaUrl } from "../services/cloudinary.service.js";
+import { validateAudio } from "../utils/audioValidator.js";
+import { uploadImage, deleteImage, getAuthenticatedMediaUrl, uploadAudio, deleteMedia } from "../services/cloudinary.service.js";
 
 const createError = (message, statusCode) => {
     return Object.assign(new Error(message), { statusCode });
 };
+
 
 // Reusable permission check for sending messages
 const validateMessagePermission = async (senderId, conversationId, session = null) => {
@@ -38,7 +40,6 @@ const validateMessagePermission = async (senderId, conversationId, session = nul
     
     return conversation;
 };
-
 
 
 
@@ -78,6 +79,8 @@ export const sendTextMessage = async ( senderId, conversationId, content) => {
         await session.endSession();
     }
 };
+
+
 
 export const getMessages = async ( userId, conversationId, cursor = null,  limit = 30) => {
     if (!mongoose.isObjectIdOrHexString(conversationId)) {
@@ -150,6 +153,8 @@ export const getMessages = async ( userId, conversationId, cursor = null,  limit
     };
 };
 
+
+
 export const sendImageMessage = async (senderId, conversationId, buffer, content = "", viewOnce = false) => {
     if (!Buffer.isBuffer(buffer) || !buffer.length) {
         throw createError("Image is required", 400);
@@ -209,7 +214,7 @@ export const sendImageMessage = async (senderId, conversationId, buffer, content
                 return response;
             });
         } finally {
-            await session.endSession();
+            await session.endSession().catch(console.error);
         }
     } catch (error) { //Compensating transaction: If the database transaction definitely fails, delete the uploaded image.
         if (!error.hasErrorLabel?.("UnknownTransactionCommitResult")) { 
@@ -221,6 +226,8 @@ export const sendImageMessage = async (senderId, conversationId, buffer, content
         throw error;
     }
 }
+
+
 
 export const getMessageMedia = async (userId, messageId, consumeViewOnce = false) => {
     if (!mongoose.isObjectIdOrHexString(messageId)) {
@@ -250,7 +257,7 @@ export const getMessageMedia = async (userId, messageId, consumeViewOnce = false
     if (consumeViewOnce && !message.viewOnce) { // rejecting normal media when consumeViewOnce is true.
         throw createError("Not a view-once image", 400);
     }
-    
+
     if (message.viewOnce) {
         if (!consumeViewOnce) {
             throw createError("Use view-once endpoint", 403);
@@ -299,4 +306,68 @@ export const getMessageMedia = async (userId, messageId, consumeViewOnce = false
         stream: response.body, //response.body : a readable stream of incoming media bytes, rather than the entire downloaded file.
         mimeType: message.media.mimeType
     };
+};
+
+
+
+export const sendAudioMessage = async (senderId, conversationId, buffer) => {
+    if (!Buffer.isBuffer(buffer) || !buffer.length) {
+        throw createError("Audio is required", 400);
+    }
+    await validateMessagePermission(senderId, conversationId);
+    const { mimeType, duration } = await validateAudio(buffer);
+
+    const result = await uploadAudio(buffer);
+
+    const messageId = new mongoose.Types.ObjectId();
+
+    try {
+        const session = await mongoose.startSession();
+
+        try {
+            return await session.withTransaction(async () => {
+
+                const conversation = await validateMessagePermission( //Rechecking permissions: The sender might have been removed from the group during the Cloudinary upload.
+                    senderId,
+                    conversationId,
+                    session
+                );
+
+                const message = new Message({
+                    _id: messageId,
+                    conversationId,
+                    senderId,
+                    type: "audio",
+                    media: {
+                        publicId: result.public_id,
+                        mimeType,
+                        size: buffer.length,
+                        duration
+                    }
+                });
+
+                await message.save({ session });
+
+                conversation.latestMessage = message._id;
+                conversation.latestMessageAt = message.createdAt;
+
+                await conversation.save({ session });
+
+                const response = message.toObject();
+                delete response.media.publicId;
+
+                return response;
+            });
+        } finally {
+            await session.endSession().catch(console.error);
+        }
+    } catch (error) {
+        if (!error.hasErrorLabel?.("UnknownTransactionCommitResult")) {
+            await deleteMedia(result.public_id, "authenticated", "video")
+                .catch(console.error);
+        } else {
+            console.error("Uncertain commit outcome:", messageId);
+        }
+        throw error;
+    }
 };

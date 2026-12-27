@@ -3,7 +3,7 @@ import multer from "multer";
 const storage = multer.memoryStorage();
 //Multer stores the uploaded file temporarily in RAM as a Node.js Buffer
 
-const videoFilter = (req, file, cb) => {
+const imageFilter = (req, file, cb) => {
 //Multer calls this function when it encounters an uploaded file.
 
     const allowedTypes = [
@@ -27,7 +27,7 @@ const videoFilter = (req, file, cb) => {
 
 export const upload = multer({
     storage,
-    fileFilter: videoFilter,
+    fileFilter: imageFilter,
     limits: {
         fileSize: 5 * 1024 * 1024,
         files: 1
@@ -39,9 +39,12 @@ const audioFilter = (req, file, cb) => {
     const allowedTypes = [
         "audio/mpeg",
         "audio/wav",
+        "audio/x-wav",
         "audio/ogg",
         "audio/webm",
         "audio/mp4",
+        "audio/x-m4a",
+        "audio/opus"
     ];
 
     if (!allowedTypes.includes(file.mimetype)) {
@@ -54,7 +57,7 @@ const audioFilter = (req, file, cb) => {
     cb(null, true);
 };
 
-export const uploadAudio = multer({
+export const audioUpload = multer({ // Receives audio from the client into RAM.
     storage,
     fileFilter: audioFilter,
     limits: {

@@ -40,7 +40,7 @@ export const getAuthenticatedMediaUrl = (publicId, resourceType = "image") => {
 };
 
 
-export const uploadAudio = (buffer) => {
+export const uploadAudio = (buffer) => { // Uploads audio from RAM to Cloudinary.
 
     return new Promise((resolve, reject) => {
 

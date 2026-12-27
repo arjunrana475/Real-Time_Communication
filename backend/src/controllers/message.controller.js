@@ -1,5 +1,10 @@
-import { sendImageMessage, sendTextMessage } from "../services/message.service.js";
-import { sendTextMessage, getMessages, getMessageMedia } from "../services/message.service.js";
+import {
+    sendTextMessage,
+    sendImageMessage,
+    sendAudioMessage,
+    getMessages,
+    getMessageMedia
+} from "../services/message.service.js";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 
@@ -149,3 +154,30 @@ export const openViewOnceController = async (req, res) => {
         });
     }
 }
+
+export const sendAudioMessageController = async (req, res) => {
+    try {
+        const senderId = req.user.id;
+        const { conversationId } = req.body;
+        const buffer = req.file?.buffer;
+        if (!buffer) {
+            return res.status(400).json({
+                success: false,
+                message: "Audio file is required"
+            });
+        }
+        const response = await sendAudioMessage(senderId, conversationId, buffer);
+        return res.status(201).json({
+            success: true,
+            message: "Audio sent successfully",
+            data: response
+        });
+    }
+    catch (e) {
+        const statusCode = e.statusCode || 500;
+        return res.status(statusCode).json({
+            success: false,
+            message: statusCode === 500 ? "Internal server error" : e.message
+        });
+    }
+};
