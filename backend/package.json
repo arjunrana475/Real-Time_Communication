@@ -25,6 +25,7 @@
     "jsonwebtoken": "^9.0.3",
     "mongoose": "^9.13.3",
     "multer": "^2.5.0",
+    "music-metadata": "^13.9.0",
     "nodemailer": "^10.6.6",
     "nodemon": "^3.1.14",
     "redis": "^6.4.0",
