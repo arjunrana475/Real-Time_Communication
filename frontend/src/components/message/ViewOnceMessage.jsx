@@ -77,7 +77,7 @@ function ViewOnceMessage({ message, isOwnMessage }) {
       <button
         type="button"
         onClick={handleOpen}
-        disabled={isOwnMessage || hasViewed || isOpening}
+        disabled={!currentUserId || isOwnMessage || hasViewed || isOpening}
         className="flex items-center gap-3 min-w-40 py-2 text-[#e9edef]"
       >
         {hasViewed ? (

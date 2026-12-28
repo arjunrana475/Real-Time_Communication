@@ -1,5 +1,6 @@
 import { useAuthStore } from "../../stores/auth.store";
 import ImageMessage from "./ImageMessage";
+import AudioMessage from "./AudioMessage";
 import ViewOnceMessage from "./ViewOnceMessage";
 
 function MessageBubble({ message }) {
@@ -32,6 +33,7 @@ function MessageBubble({ message }) {
               {message.type === "image" && !message.viewOnce && (
                 <ImageMessage message={message} />
               )}
+              {message.type === "audio" && <AudioMessage message={message} />}
 
               {message.type === "image" && message.viewOnce && (
                 <ViewOnceMessage
