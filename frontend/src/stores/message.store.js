@@ -5,14 +5,35 @@ export const useMessageStore = create((set) => ({
   loadingByConversation: {}, // 	Indicates whether messages are currently being fetched for a particular chat.
   hasMoreByConversation: {}, // 	Indicates whether more older messages are available in the database.
   cursorByConversation: {},
+  initializedByConversation: {},
 
   //  Stores or replaces a conversation's messages.
   //  Call when --> Initially opening a chat.
   setMessages: (conversationId, messages) =>
+    set((state) => {
+      const existing = state.messagesByConversation[conversationId] || [];
+
+      const merged = new Map(
+        [...messages, ...existing].map((message) => [message._id, message]),
+      );
+
+      return {
+        messagesByConversation: {
+          ...state.messagesByConversation,
+          [conversationId]: [...merged.values()].sort(
+            (a, b) =>
+              new Date(a.createdAt) - new Date(b.createdAt) ||
+              a._id.localeCompare(b._id),
+          ),
+        },
+      };
+    }),
+
+  setInitialized: (conversationId, initialized) =>
     set((state) => ({
-      messagesByConversation: {
-        ...state.messagesByConversation,
-        [conversationId]: messages,
+      initializedByConversation: {
+        ...state.initializedByConversation,
+        [conversationId]: initialized,
       },
     })),
 
@@ -90,12 +111,12 @@ export const useMessageStore = create((set) => ({
       loadingByConversation: {},
       hasMoreByConversation: {},
       cursorByConversation: {},
+      initializedByConversation: {},
     }),
 
   updateMessage: (conversationId, messageId, updates) =>
     set((state) => {
       const messages = state.messagesByConversation[conversationId] || [];
-
       return {
         messagesByConversation: {
           ...state.messagesByConversation,

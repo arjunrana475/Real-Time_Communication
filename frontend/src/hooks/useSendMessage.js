@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
+import { useAuthStore } from "../stores/auth.store";
 import {
   sendTextMessage,
   sendImageMessage,
@@ -9,6 +10,7 @@ import { useConversationStore } from "../stores/conversation.store";
 import toast from "react-hot-toast";
 
 export const useSendMessage = (conversationId) => {
+  const sendingRef = useRef(false);
   const [isSending, setIsSending] = useState(false);
   const appendMessage = useMessageStore((state) => state.appendMessage);
  const updateLatestMessage = useConversationStore(
@@ -31,20 +33,29 @@ export const useSendMessage = (conversationId) => {
     };
     
 const executeSend = async (apiCall) => {
-        setIsSending(true);
-        try {
-          const response = await apiCall();
-          const message = response.data;
-          appendMessage(conversationId, message);
-          updateLatestMessage(conversationId, message);
-            return true;
-        }
-        catch (error) {
-          toast.error("Failed to send message");
-          return false;
-        } finally {
-          setIsSending(false);
-        }
+  if (sendingRef.current) return false;
+  sendingRef.current = true;
+  setIsSending(true);
+  const sessionVersion = useAuthStore.getState().sessionVersion;
+
+  const isSameSession = () =>
+    useAuthStore.getState().sessionVersion === sessionVersion;
+    try {
+      const response = await apiCall();
+      if (!isSameSession()) return false;
+      const message = response.data;
+      appendMessage(conversationId, message);
+      updateLatestMessage(conversationId, message);
+      return true;
+    } catch (error) {
+      if (isSameSession()) {
+        toast.error("Failed to send messages");
+      }
+      return false;
+    } finally {
+      setIsSending(false);
+      sendingRef.current = false;
+    }
 };
     
     return {

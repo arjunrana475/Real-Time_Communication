@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef } from "react";
 import { useMessages } from "../../hooks/useMessages";
 import MessageBubble from "./MessageBubble";
 
-function MessageList({ conversationId }) {
+function MessageList({ conversationId ,isGroup}) {
   const { messages, isLoading, hasMore, loadOlderMessages } =
     useMessages(conversationId);
   const containerRef = useRef(null);
@@ -70,7 +70,11 @@ function MessageList({ conversationId }) {
       ) : (
         <div className="flex flex-col gap-2">
           {messages.map((message) => (
-            <MessageBubble key={message._id} message={message} />
+            <MessageBubble
+              key={message._id}
+              message={message}
+              isGroup={isGroup}
+            />
           ))}
         </div>
       )}

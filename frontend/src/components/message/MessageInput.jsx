@@ -1,4 +1,5 @@
-import { useState ,useRef} from "react";
+import { useState, useRef } from "react";
+import EmojiPicker from "emoji-picker-react";
 import { useSendMessage } from "../../hooks/useSendMessage";
 import {
   FiSmile,
@@ -12,6 +13,7 @@ import toast from "react-hot-toast";
 import ImagePreviewModal from "./ImagePreviewModal";
 
 function MessageInput({ conversationId }) {
+  const [showEmojiPicker, setShowEmojiPicker] = useState(false); 
     const [content, setContent] = useState("");
     const fileInputRef = useRef(null);
     const [selectedImage, setSelectedImage] = useState(null);
@@ -71,7 +73,7 @@ const handleAudioSelect = async (e) => {
   ];
 
     if (!allowedTypes.includes(file.type)) {
-      toast.error("Unsupported audio forma");
+      toast.error("Unsupported audio format");
       return;
     }
     if (file.size > 10 * 1024 * 1024) {
@@ -86,18 +88,46 @@ const handleAudioSelect = async (e) => {
           onSubmit={handleSubmit}
           className="flex items-center gap-4 bg-[#202c33] px-4 py-3"
         >
-          <button
-            type="button"
-            className="text-[#8696a0] hover:text-white transition"
-          >
-            <FiSmile size={24} />
-          </button>
+          <div className="relative">
+            <button
+              type="button"
+              disabled={isSending}
+              onClick={() => {
+                setShowEmojiPicker((prev) => !prev);
+                setShowAttachments(false);
+              }}
+              className="text-[#8696a0] hover:text-white transition"
+            >
+              <FiSmile size={24} />
+            </button>
+
+            {showEmojiPicker && (
+              <div className="absolute bottom-12 left-0 z-30">
+                <EmojiPicker
+                  theme="dark"
+                  width={320}
+                  height={400}
+                  onEmojiClick={(emojiData) => {
+                    if (isSending) return;
+
+                    setContent((prev) => {
+                      const next = prev + emojiData.emoji;
+                      return next.length <= 5000 ? next : prev;
+                    });
+                  }}
+                />
+              </div>
+            )}
+          </div>
 
           <div className="relative">
             <button
               type="button"
               disabled={isSending}
-              onClick={() => setShowAttachments((prev) => !prev)}
+              onClick={() => {
+                setShowAttachments((prev) => !prev);
+                setShowEmojiPicker(false);
+              }}
               className="text-[#8696a0] hover:text-white transition disabled:opacity-50"
             >
               <FiPaperclip size={24} />

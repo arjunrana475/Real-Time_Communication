@@ -2,93 +2,157 @@ import axios from "axios";
 import { useAuthStore } from "../stores/auth.store";
 
 const api = axios.create({
-    baseURL: import.meta.env.VITE_API_URL,
-    withCredentials: true,
-    timeout: 15000
+  baseURL: import.meta.env.VITE_API_URL,
+  withCredentials: true,
+  timeout: 15000,
 });
 
 const refreshApi = axios.create({
-    baseURL: import.meta.env.VITE_API_URL,
-    withCredentials: true,
-    timeout: 15000
+  baseURL: import.meta.env.VITE_API_URL,
+  withCredentials: true,
+  timeout: 15000,
 });
 
 let refreshPromise = null;
+let refreshSessionVersion = null;
 
-// Single-flight refresh function
+// Single-flight refresh
 export const refreshAccessToken = () => {
-    if (!refreshPromise) {
-        refreshPromise = refreshApi.post("/auth/refresh")
-            .then((response) => {
-                const { accessToken } = response.data;
-                useAuthStore.getState().setAccessToken(accessToken);
-                return accessToken;
-            })
-            .catch((error) => {
-                if (error.response?.status === 401) {
-                    useAuthStore.getState().clearAuth();
-                }
-                throw error;
-            })
-            .finally(() => {
-                refreshPromise = null;
-            });
-    }
-    return refreshPromise;
+  const sessionVersion = useAuthStore.getState().sessionVersion;
+
+  const isSameSession = () =>
+    useAuthStore.getState().sessionVersion === sessionVersion;
+
+  if (!refreshPromise || refreshSessionVersion !== sessionVersion) {
+    refreshSessionVersion = sessionVersion;
+
+    const promise = refreshApi
+      .post("/auth/refresh")
+      .then((response) => {
+        if (!isSameSession()) {
+          throw new axios.CanceledError("Session changed");
+        }
+
+        const { accessToken } = response.data;
+        useAuthStore.getState().setAccessToken(accessToken);
+
+        return accessToken;
+      })
+      .catch((error) => {
+        if (isSameSession() && error.response?.status === 401) {
+          useAuthStore.getState().clearAuth();
+        }
+
+        throw error;
+      })
+      .finally(() => {
+        if (refreshPromise === promise) {
+          refreshPromise = null;
+          refreshSessionVersion = null;
+        }
+      });
+
+    refreshPromise = promise;
+  }
+
+  return refreshPromise;
 };
 
 // Request interceptor
 api.interceptors.request.use(
-    (config) => {
-        const accessToken = useAuthStore.getState().accessToken;
-        if (accessToken) {
-            config.headers.Authorization = `Bearer ${accessToken}`;
-        }
-        return config;
-    },
-    (error) => {
-        return Promise.reject(error);
+  (config) => {
+    const { accessToken, sessionVersion } = useAuthStore.getState();
+
+    config._sessionVersion ??= sessionVersion;
+
+    if (config._sessionVersion !== sessionVersion) {
+      throw new axios.CanceledError("Session changed");
     }
+
+    if (accessToken) {
+      config.headers.Authorization = `Bearer ${accessToken}`;
+    } else {
+      delete config.headers.Authorization;
+    }
+
+    return config;
+  },
+  (error) => Promise.reject(error),
 );
 
 // Response interceptor
 api.interceptors.response.use(
-    (response) => {
-        return response;
-    },
-    async (error) => {
-        const originalRequest = error.config;
+  (response) => {
+    if (
+      response.config._sessionVersion !== useAuthStore.getState().sessionVersion
+    ) {
+      throw new axios.CanceledError("Session changed");
+    }
 
-        if (
-            error.response?.status === 401 &&
-            error.response?.data?.code === "ACCESS_TOKEN_EXPIRED" &&
-            originalRequest &&
-            !originalRequest._retry
-        ) {
-            originalRequest._retry = true;
+    return response;
+  },
 
-            const currentToken = useAuthStore.getState().accessToken;
-            const failedToken = originalRequest.headers.Authorization;
+  async (error) => {
+    const originalRequest = error.config;
 
-            // Another request may have already refreshed the token
-            if (
-                currentToken &&
-                failedToken !== `Bearer ${currentToken}`
-            ) {
-                return api(originalRequest);
-            }
+    if (!originalRequest) {
+      return Promise.reject(error);
+    }
 
-            try {
-                await refreshAccessToken();
-            } catch (refreshError) {
-                return Promise.reject(refreshError);
-            }
+    const isSameSession = () =>
+      originalRequest._sessionVersion ===
+      useAuthStore.getState().sessionVersion;
 
-            return api(originalRequest);
+    if (!isSameSession()) {
+      return Promise.reject(error);
+    }
+
+    let errorData = error.response?.data;
+
+    // Parse JSON errors returned as Blobs by media endpoints
+    if (errorData instanceof Blob) {
+      try {
+        errorData = JSON.parse(await errorData.text());
+        error.response.data = errorData;
+      } catch {
+        return Promise.reject(error);
+      }
+    }
+
+    if (!isSameSession()) {
+      return Promise.reject(error);
+    }
+
+    if (
+      error.response?.status === 401 &&
+      errorData?.code === "ACCESS_TOKEN_EXPIRED" &&
+      !originalRequest._retry
+    ) {
+      originalRequest._retry = true;
+
+      const currentToken = useAuthStore.getState().accessToken;
+      const failedToken = originalRequest.headers.Authorization;
+
+      // Another request may have already refreshed the token
+      if (currentToken && failedToken !== `Bearer ${currentToken}`) {
+        return api(originalRequest);
+      }
+
+      try {
+        await refreshAccessToken();
+
+        if (!isSameSession()) {
+          throw new axios.CanceledError("Session changed");
         }
 
-        return Promise.reject(error);
+        return api(originalRequest);
+      } catch (refreshError) {
+        return Promise.reject(refreshError);
+      }
     }
+
+    return Promise.reject(error);
+  },
 );
 
 export default api;

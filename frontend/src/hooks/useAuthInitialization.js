@@ -4,40 +4,48 @@ import { getMe } from "../api/user.api";
 import { useAuthStore } from "../stores/auth.store";
 
 let initializationPromise = null;
-
 const initializeAuth = () => {
-    if (!initializationPromise) {
-        initializationPromise = (async () => {
-            const { setAuth, clearAuth, setInitializing } =
-                useAuthStore.getState();
+  if (!initializationPromise) {
+    const sessionVersion = useAuthStore.getState().sessionVersion;
 
-            try {
-                await refreshAccessToken();
+    const isSameSession = () =>
+      useAuthStore.getState().sessionVersion === sessionVersion;
 
-                const response = await getMe();
+    initializationPromise = (async () => {
+      const { setAuth, clearAuth, setInitializing } = useAuthStore.getState();
 
-                const accessToken =
-                    useAuthStore.getState().accessToken;
+      try {
+        await refreshAccessToken();
 
-                setAuth(response.user, accessToken);
+        if (!isSameSession()) return;
 
-            } catch (error) {
-                if (error.response?.status === 401) {
-                    clearAuth();
-                } else {
-                    console.error("Session restoration failed:", error);
-                    throw error;
-                }
-            } finally {
-                setInitializing(false);
-            }
+        const response = await getMe();
 
-        })().finally(() => {
-            initializationPromise = null;
-        });
-    }
+        if (!isSameSession()) return;
 
-    return initializationPromise;
+        const accessToken = useAuthStore.getState().accessToken;
+
+        setAuth(response.user, accessToken);
+      } catch (error) {
+        if (!isSameSession()) return;
+
+        if (error.response?.status === 401) {
+          clearAuth();
+        } else {
+          console.error("Session restoration failed:", error);
+          throw error;
+        }
+      } finally {
+        if (isSameSession()) {
+          setInitializing(false);
+        }
+      }
+    })().finally(() => {
+      initializationPromise = null;
+    });
+  }
+
+  return initializationPromise;
 };
 
 export const useAuthInitialization = () => {

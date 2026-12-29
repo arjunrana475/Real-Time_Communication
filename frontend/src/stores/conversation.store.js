@@ -54,18 +54,31 @@ export const useConversationStore = create((set) => ({
   updateLatestMessage: (conversationId, message) =>
     set((state) => ({
       conversations: state.conversations
-        .map((conversation) =>
-          conversation._id === conversationId
-            ? {
-                ...conversation,
-                latestMessage: message,
-                latestMessageAt: message.createdAt,
-              }
-            : conversation,
-        )
+        .map((conversation) => {
+          if (conversation._id !== conversationId) return conversation;
+
+          const oldTime = new Date(conversation.latestMessageAt || 0).getTime();
+          const newTime = new Date(message.createdAt).getTime();
+
+          if (newTime < oldTime) return conversation;
+
+          if (
+            newTime === oldTime &&
+            message._id <= conversation.latestMessage?._id
+          ) {
+            return conversation;
+          }
+
+          return {
+            ...conversation,
+            latestMessage: message,
+            latestMessageAt: message.createdAt,
+          };
+        })
         .sort(
           (a, b) =>
             new Date(b.latestMessageAt || 0) - new Date(a.latestMessageAt || 0),
         ),
     })),
+  
 }));

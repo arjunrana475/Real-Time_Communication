@@ -1,11 +1,14 @@
 import { useState } from "react";
 import { useConversationStore } from "../../stores/conversation.store";
 import GroupInfoPanel from "../group/GroupInfoPanel.jsx";
+import { useAuthStore } from "../../stores/auth.store";
 import MessageList from "../message/MessageList";
 import ChatHeader from "./ChatHeader";
 import EmptyChat from "./EmptyChat";
 import MessageInput from "../message/MessageInput";
 function ChatWindow() {
+  const user = useAuthStore((state) => state.user);
+  const currentUserId = user?._id || user?.id;
   const { conversations, activeConversationId } = useConversationStore();
   const [openGroupId, setOpenGroupId] = useState(null);
 
@@ -14,6 +17,10 @@ function ChatWindow() {
   );
 
   if (!activeConversation) return <EmptyChat />;
+  const isRestricted =
+    activeConversation.type === "group" &&
+    activeConversation.onlyAdminsCanSendMessages &&
+    !activeConversation.admins.includes(currentUserId);
 
   return (
     <div className="flex flex-1 min-w-0">
@@ -25,12 +32,19 @@ function ChatWindow() {
         <MessageList
           key={`list-${activeConversation._id}`}
           conversationId={activeConversation._id}
+          isGroup={activeConversation.type === "group"}
         />
 
-        <MessageInput
-          key={`input-${activeConversation._id}`}
-          conversationId={activeConversation._id}
-        />
+        {isRestricted ? (
+          <div className="bg-[#202c33] py-5 px-4 text-center text-sm text-[#8696a0]">
+            Only admins can send messages
+          </div>
+        ) : (
+          <MessageInput
+            key={`input-${activeConversation._id}`}
+            conversationId={activeConversation._id}
+          />
+        )}
       </main>
 
       {activeConversation.type === "group" &&

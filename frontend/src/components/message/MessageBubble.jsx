@@ -3,7 +3,7 @@ import ImageMessage from "./ImageMessage";
 import AudioMessage from "./AudioMessage";
 import ViewOnceMessage from "./ViewOnceMessage";
 
-function MessageBubble({ message }) {
+function MessageBubble({ message , isGroup }) {
     const user = useAuthStore((state) => state.user);
     const currentUserId = user?._id || user?.id;
     const senderId = typeof message.senderId === "object" ? message.senderId?._id : message.senderId;
@@ -24,6 +24,12 @@ function MessageBubble({ message }) {
               : "bg-[#202c33] rounded-tl-none"
           }`}
         >
+          {isGroup && !isOwnMessage && (
+            <p className="text-xs font-semibold text-[#53bdeb] mb-1">
+              {message.senderId?.name || "Unknown user"}
+            </p>
+          )}
+
           {message.isDeleted ? (
             <p className="text-sm italic text-gray-400">
               This message was deleted
