@@ -76,7 +76,18 @@ export const validateAudio = async (buffer) => {
         throw error;
     }
 
-    const allowedTypes = [  "audio/mpeg", "audio/wav",  "audio/ogg",  "audio/webm",  "audio/mp4", "video/webm", "video/mp4",  "audio/opus", ];
+    const allowedTypes = [
+      "audio/mpeg",
+      "audio/wav",
+      "audio/ogg",
+      "audio/webm",
+      "audio/mp4",
+      "video/webm",
+      "video/mp4",
+      "audio/opus",
+      "audio/x-m4a",
+      "audio/x-wav",
+    ];
 
     if (!audioType || !allowedTypes.includes(audioType.mime)) {
         const error = new Error("Invalid audio type");
@@ -147,16 +158,22 @@ export const validateAudio = async (buffer) => {
     //     }
     // }
 
-    const duration = metadata.format.duration; 
+    const parsedDuration = metadata.format.duration;
 
-    if (!Number.isFinite(duration) || duration <= 0) {
-        const error = new Error("Invalid audio duration");
-        error.statusCode = 400;
-        throw error;
-    }
+    const duration =
+      Number.isFinite(parsedDuration) && parsedDuration > 0
+        ? parsedDuration
+        : null;
 
-    return {
-        mimeType: audioType.mime,
-        duration
-    };
+   const mimeTypeMap = {
+     "video/webm": "audio/webm",
+     "video/mp4": "audio/mp4",
+     "audio/x-m4a": "audio/mp4",
+     "audio/x-wav": "audio/wav",
+   };
+
+   return {
+     mimeType: mimeTypeMap[audioType.mime] || audioType.mime,
+     duration,
+   };
 };
